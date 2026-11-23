@@ -71,6 +71,7 @@
 #include "arm64.h"
 #include "mmu.h"
 
+#include "io/ppt.h"
 #include "io/vgic.h"
 #include "io/vtimer.h"
 
@@ -1123,4 +1124,16 @@ restart:
 		goto restart;
 
 	return (error);
+}
+
+int
+vm_assign_pptdev(struct vm *vm, int bus, int slot, int func)
+{
+	return ppt_assign_device(vm, bus, slot, func);
+}
+
+int
+vm_unassign_pptdev(struct vm *vm, int bus, int slot, int func)
+{
+	return ppt_unassign_device(vm, bus, slot, func);
 }

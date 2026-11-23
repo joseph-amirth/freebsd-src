@@ -61,6 +61,18 @@ const struct vmmdev_ioctl vmmdev_machdep_ioctls[] = {
 	VMMDEV_IOCTL(VM_RAISE_MSI, 0),
 	VMMDEV_IOCTL(VM_ASSERT_IRQ, 0),
 	VMMDEV_IOCTL(VM_DEASSERT_IRQ, 0),
+
+	VMMDEV_IOCTL(VM_BIND_PPTDEV,
+	    VMMDEV_IOCTL_XLOCK_MEMSEGS | VMMDEV_IOCTL_LOCK_ALL_VCPUS |
+	    VMMDEV_IOCTL_PPT),
+	VMMDEV_IOCTL(VM_UNBIND_PPTDEV,
+	    VMMDEV_IOCTL_XLOCK_MEMSEGS | VMMDEV_IOCTL_LOCK_ALL_VCPUS |
+	    VMMDEV_IOCTL_PPT),
+
+	VMMDEV_IOCTL(VM_MAP_PPTDEV_MMIO, VMMDEV_IOCTL_LOCK_ALL_VCPUS |
+	    VMMDEV_IOCTL_PPT),
+	VMMDEV_IOCTL(VM_UNMAP_PPTDEV_MMIO, VMMDEV_IOCTL_LOCK_ALL_VCPUS |
+	    VMMDEV_IOCTL_PPT),
 };
 const size_t vmmdev_machdep_ioctl_count = nitems(vmmdev_machdep_ioctls);
 
@@ -141,6 +153,30 @@ vmmdev_machdep_ioctl(struct vm *vm, struct vcpu *vcpu, u_long cmd, caddr_t data,
 
 		vi = (struct vm_irq *)data;
 		error = vm_deassert_irq(vm, vi->irq);
+		break;
+	}
+	case VM_BIND_PPTDEV: {
+		struct vm_pptdev *pptdev;
+
+		pptdev = (struct vm_pptdev *)data;
+		error = vm_assign_pptdev(vm, pptdev->bus, pptdev->slot,
+		    pptdev->func);
+		break;
+	}
+	case VM_UNBIND_PPTDEV: {
+		struct vm_pptdev *pptdev;
+
+		pptdev = (struct vm_pptdev *)data;
+		error = vm_unassign_pptdev(vm, pptdev->bus, pptdev->slot,
+		    pptdev->func);
+		break;
+	}
+	case VM_MAP_PPTDEV_MMIO: {
+		error = ENOSYS;
+		break;
+	}
+	case VM_UNMAP_PPTDEV_MMIO: {
+		error = ENOSYS;
 		break;
 	}
 	default:

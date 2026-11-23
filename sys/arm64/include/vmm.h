@@ -194,6 +194,9 @@ void vm_exit_suspended(struct vcpu *vcpu, uint64_t pc);
 void vm_exit_debug(struct vcpu *vcpu, uint64_t pc);
 void vm_exit_astpending(struct vcpu *vcpu, uint64_t pc);
 
+int vm_unassign_pptdev(struct vm *vm, int bus, int slot, int func);
+int vm_assign_pptdev(struct vm *vm, int bus, int slot, int func);
+
 struct vm_copyinfo {
 	uint64_t	gpa;
 	size_t		len;

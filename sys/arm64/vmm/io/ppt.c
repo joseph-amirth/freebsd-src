@@ -23,6 +23,7 @@ SX_SYSINIT(ppt_mtx, &ppt_mtx, "ppt_mtx");
 #define	PPT_ASSERT_LOCKED()	sx_assert(&ppt_mtx, SA_XLOCKED)
 
 struct pptdev {
+	device_t	dev;
 	struct vm	*vm;			/* owner of this device */
 	TAILQ_ENTRY(pptdev)	next;
 };
@@ -84,6 +85,7 @@ ppt_attach(device_t dev)
 	cmd &= ~(PCIM_CMD_PORTEN | PCIM_CMD_MEMEN | PCIM_CMD_BUSMASTEREN);
 	pci_write_config(dev, PCIR_COMMAND, cmd, 2);
 	TAILQ_INSERT_TAIL(&pptdev_list, ppt, next);
+	ppt->dev = dev;
 	PPT_UNLOCK();
 
 	if (bootverbose)
@@ -113,18 +115,6 @@ out:
 	return (error);
 }
 
-int
-ppt_assign_device(struct vm *vm, int bus, int slot, int func)
-{
-	return ENOSYS;
-}
-
-int
-ppt_unassign_device(struct vm *vm, int bus, int slot, int func)
-{
-	return ENOSYS;
-}
-
 static device_method_t ppt_methods[] = {
 	/* Device interface */
 	DEVMETHOD(device_probe,		ppt_probe),
@@ -135,3 +125,110 @@ static device_method_t ppt_methods[] = {
 
 DEFINE_CLASS_0(ppt, ppt_driver, ppt_methods, sizeof(struct pptdev));
 DRIVER_MODULE(ppt, pci, ppt_driver, NULL, NULL);
+
+static int
+ppt_find(struct vm *vm, int bus, int slot, int func, struct pptdev **pptp)
+{
+	device_t dev;
+	struct pptdev *ppt;
+	int b, s, f;
+
+	PPT_ASSERT_LOCKED();
+
+	for (;;) {
+		TAILQ_FOREACH(ppt, &pptdev_list, next) {
+			dev = ppt->dev;
+			b = pci_get_bus(dev);
+			s = pci_get_slot(dev);
+			f = pci_get_function(dev);
+			if (bus == b && slot == s && func == f)
+				break;
+		}
+
+		if (ppt == NULL)
+			return (ENOENT);
+		if (ppt->vm != vm)	/* Make sure we own this device. */
+			return (EBUSY);
+	}
+
+	*pptp = ppt;
+	return (0);
+}
+
+static void
+ppt_pci_reset(device_t dev)
+{
+
+	if (pcie_flr(dev,
+	     max(pcie_get_max_completion_timeout(dev) / 1000, 10), true))
+		return;
+
+	pci_power_reset(dev);
+}
+
+static uint16_t
+ppt_bar_enables(struct pptdev *ppt)
+{
+	struct pci_map *pm;
+	uint16_t cmd;
+
+	cmd = 0;
+	for (pm = pci_first_bar(ppt->dev); pm != NULL; pm = pci_next_bar(pm)) {
+		if (PCI_BAR_IO(pm->pm_value))
+			cmd |= PCIM_CMD_PORTEN;
+		if (PCI_BAR_MEM(pm->pm_value))
+			cmd |= PCIM_CMD_MEMEN;
+	}
+	return (cmd);
+}
+
+int
+ppt_assign_device(struct vm *vm, int bus, int slot, int func)
+{
+	struct pptdev *ppt;
+	int error;
+	uint16_t cmd;
+
+	PPT_LOCK();
+	/* Passing NULL requires the device to be unowned. */
+	error = ppt_find(NULL, bus, slot, func, &ppt);
+	if (error != 0)
+		goto out;
+
+	pci_save_state(ppt->dev);
+	ppt_pci_reset(ppt->dev);
+	pci_restore_state(ppt->dev);
+
+	ppt->vm = vm;
+	cmd = pci_read_config(ppt->dev, PCIR_COMMAND, 2);
+	cmd |= ppt_bar_enables(ppt); /* Keep bus mastering off */
+	pci_write_config(ppt->dev, PCIR_COMMAND, cmd, 2);
+out:
+	PPT_UNLOCK();
+	return (error);
+}
+
+int
+ppt_unassign_device(struct vm *vm, int bus, int slot, int func)
+{
+	struct pptdev *ppt;
+	int error;
+	uint16_t cmd;
+
+	PPT_LOCK();
+	error = ppt_find(vm, bus, slot, func, &ppt);
+	if (error != 0)
+		goto out;
+
+	cmd = pci_read_config(ppt->dev, PCIR_COMMAND, 2);
+	cmd &= ~(PCIM_CMD_PORTEN | PCIM_CMD_MEMEN | PCIM_CMD_BUSMASTEREN);
+	pci_write_config(ppt->dev, PCIR_COMMAND, cmd, 2);
+
+	pci_save_state(ppt->dev);
+	ppt_pci_reset(ppt->dev);
+	pci_restore_state(ppt->dev);
+	ppt->vm = NULL;
+out:
+	PPT_UNLOCK();
+	return (error);
+}

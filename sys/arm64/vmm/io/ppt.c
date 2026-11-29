@@ -14,6 +14,8 @@
 #include <dev/pci/pcivar.h>
 #include <dev/vmm/vmm_vm.h>
 
+#include <machine/vmm.h>
+
 #include "ppt.h"
 
 static struct sx ppt_mtx;
@@ -233,4 +235,24 @@ ppt_unassign_device(struct vm *vm, int bus, int slot, int func)
 out:
 	PPT_UNLOCK();
 	return (error);
+}
+
+int
+ppt_unassign_all(struct vm *vm)
+{
+	struct pptdev *ppt;
+	int bus, slot, func;
+	device_t dev;
+
+	TAILQ_FOREACH(ppt, &pptdev_list, next) {
+		if (ppt->vm == vm) {
+			dev = ppt->dev;
+			bus = pci_get_bus(dev);
+			slot = pci_get_slot(dev);
+			func = pci_get_function(dev);
+			vm_unassign_pptdev(vm, bus, slot, func);
+		}
+	}
+
+	return (0);
 }

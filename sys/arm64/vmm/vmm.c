@@ -363,6 +363,7 @@ vm_cleanup(struct vm *vm, bool destroy)
 	} else
 		vm_assert_memseg_xlocked(vm);
 
+	ppt_unassign_all(vm);
 
 	vgic_detach_from_vm(vm->cookie);
 

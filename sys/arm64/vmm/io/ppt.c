@@ -149,6 +149,8 @@ ppt_find(struct vm *vm, int bus, int slot, int func, struct pptdev **pptp)
 			return (ENOENT);
 		if (ppt->vm != vm)	/* Make sure we own this device. */
 			return (EBUSY);
+
+		break;
 	}
 
 	*pptp = ppt;

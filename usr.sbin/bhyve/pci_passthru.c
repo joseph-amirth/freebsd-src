@@ -718,6 +718,7 @@ cfginit(struct pci_devinst *pi, int bus, int slot, int func)
 	sc = pi->pi_arg;
 
 	bzero(&sc->psc_sel, sizeof(struct pcisel));
+	sc->psc_sel.pc_domain = 1;
 	sc->psc_sel.pc_bus = bus;
 	sc->psc_sel.pc_dev = slot;
 	sc->psc_sel.pc_func = func;

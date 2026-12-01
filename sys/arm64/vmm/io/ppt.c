@@ -256,3 +256,24 @@ ppt_unassign_all(struct vm *vm)
 
 	return (0);
 }
+
+int
+ppt_setup_msi(struct vm *vm, int bus, int slot, int func,
+	      uint64_t addr, uint64_t msg, int numvec)
+{
+	int error;
+	struct pptdev *ppt;
+
+	PPT_LOCK();
+	error = ppt_find(vm, bus, slot, func, &ppt);
+	if (error)
+		goto out;
+
+	if (numvec != 0) {
+		error = EINVAL;
+	}
+
+out:
+	PPT_UNLOCK();
+	return error;
+}

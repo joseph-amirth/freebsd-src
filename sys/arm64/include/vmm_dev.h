@@ -168,12 +168,14 @@ struct vm_cpu_topology {
 
 /* TODO(jamirtha): Give this some actual thought */
 struct vm_pptdev {
+	int		domain;
 	int		bus;
 	int		slot;
 	int		func;
 };
 
 struct vm_pptdev_mmio {
+	int		domain;
 	int		bus;
 	int		slot;
 	int		func;
@@ -184,6 +186,7 @@ struct vm_pptdev_mmio {
 
 struct vm_pptdev_msi {
 	int		vcpu;		/* unused */
+	int		domain;
 	int		bus;
 	int		slot;
 	int		func;
@@ -194,6 +197,7 @@ struct vm_pptdev_msi {
 
 struct vm_pptdev_msix {
 	int		vcpu;		/* unused */
+	int		domain;
 	int		bus;
 	int		slot;
 	int		func;

@@ -129,21 +129,22 @@ DEFINE_CLASS_0(ppt, ppt_driver, ppt_methods, sizeof(struct pptdev));
 DRIVER_MODULE(ppt, pci, ppt_driver, NULL, NULL);
 
 static int
-ppt_find(struct vm *vm, int bus, int slot, int func, struct pptdev **pptp)
+ppt_find(struct vm *vm, int domain, int bus, int slot, int func, struct pptdev **pptp)
 {
 	device_t dev;
 	struct pptdev *ppt;
-	int b, s, f;
+	int d, b, s, f;
 
 	PPT_ASSERT_LOCKED();
 
 	for (;;) {
 		TAILQ_FOREACH(ppt, &pptdev_list, next) {
 			dev = ppt->dev;
+			d = pci_get_domain(dev);
 			b = pci_get_bus(dev);
 			s = pci_get_slot(dev);
 			f = pci_get_function(dev);
-			if (bus == b && slot == s && func == f)
+			if (domain == d && bus == b && slot == s && func == f)
 				break;
 		}
 
@@ -187,7 +188,7 @@ ppt_bar_enables(struct pptdev *ppt)
 }
 
 int
-ppt_assign_device(struct vm *vm, int bus, int slot, int func)
+ppt_assign_device(struct vm *vm, int domain, int bus, int slot, int func)
 {
 	struct pptdev *ppt;
 	int error;
@@ -195,7 +196,7 @@ ppt_assign_device(struct vm *vm, int bus, int slot, int func)
 
 	PPT_LOCK();
 	/* Passing NULL requires the device to be unowned. */
-	error = ppt_find(NULL, bus, slot, func, &ppt);
+	error = ppt_find(NULL, domain, bus, slot, func, &ppt);
 	if (error != 0)
 		goto out;
 
@@ -213,14 +214,14 @@ out:
 }
 
 int
-ppt_unassign_device(struct vm *vm, int bus, int slot, int func)
+ppt_unassign_device(struct vm *vm, int domain, int bus, int slot, int func)
 {
 	struct pptdev *ppt;
 	int error;
 	uint16_t cmd;
 
 	PPT_LOCK();
-	error = ppt_find(vm, bus, slot, func, &ppt);
+	error = ppt_find(vm, domain, bus, slot, func, &ppt);
 	if (error != 0)
 		goto out;
 
@@ -241,16 +242,17 @@ int
 ppt_unassign_all(struct vm *vm)
 {
 	struct pptdev *ppt;
-	int bus, slot, func;
+	int domain, bus, slot, func;
 	device_t dev;
 
 	TAILQ_FOREACH(ppt, &pptdev_list, next) {
 		if (ppt->vm == vm) {
 			dev = ppt->dev;
+			domain = pci_get_domain(dev);
 			bus = pci_get_bus(dev);
 			slot = pci_get_slot(dev);
 			func = pci_get_function(dev);
-			vm_unassign_pptdev(vm, bus, slot, func);
+			vm_unassign_pptdev(vm, domain, bus, slot, func);
 		}
 	}
 
@@ -258,14 +260,14 @@ ppt_unassign_all(struct vm *vm)
 }
 
 int
-ppt_setup_msi(struct vm *vm, int bus, int slot, int func,
+ppt_setup_msi(struct vm *vm, int domain, int bus, int slot, int func,
 	      uint64_t addr, uint64_t msg, int numvec)
 {
 	int error;
 	struct pptdev *ppt;
 
 	PPT_LOCK();
-	error = ppt_find(vm, bus, slot, func, &ppt);
+	error = ppt_find(vm, domain, bus, slot, func, &ppt);
 	if (error)
 		goto out;
 

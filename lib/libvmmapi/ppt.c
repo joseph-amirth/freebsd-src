@@ -37,11 +37,12 @@
 #include "internal.h"
 
 int
-vm_assign_pptdev(struct vmctx *ctx, int bus, int slot, int func)
+vm_assign_pptdev(struct vmctx *ctx, int domain, int bus, int slot, int func)
 {
 	struct vm_pptdev pptdev;
 
 	bzero(&pptdev, sizeof(pptdev));
+	pptdev.domain = domain;
 	pptdev.bus = bus;
 	pptdev.slot = slot;
 	pptdev.func = func;
@@ -50,11 +51,12 @@ vm_assign_pptdev(struct vmctx *ctx, int bus, int slot, int func)
 }
 
 int
-vm_unassign_pptdev(struct vmctx *ctx, int bus, int slot, int func)
+vm_unassign_pptdev(struct vmctx *ctx, int domain, int bus, int slot, int func)
 {
 	struct vm_pptdev pptdev;
 
 	bzero(&pptdev, sizeof(pptdev));
+	pptdev.domain = domain;
 	pptdev.bus = bus;
 	pptdev.slot = slot;
 	pptdev.func = func;
@@ -76,12 +78,13 @@ vm_reset_pptdev(struct vmctx *ctx, int bus, int slot, int func)
 }
 
 int
-vm_map_pptdev_mmio(struct vmctx *ctx, int bus, int slot, int func,
+vm_map_pptdev_mmio(struct vmctx *ctx, int domain, int bus, int slot, int func,
     vm_paddr_t gpa, size_t len, vm_paddr_t hpa)
 {
 	struct vm_pptdev_mmio pptmmio;
 
 	bzero(&pptmmio, sizeof(pptmmio));
+	pptmmio.domain = domain;
 	pptmmio.bus = bus;
 	pptmmio.slot = slot;
 	pptmmio.func = func;
@@ -93,12 +96,13 @@ vm_map_pptdev_mmio(struct vmctx *ctx, int bus, int slot, int func,
 }
 
 int
-vm_unmap_pptdev_mmio(struct vmctx *ctx, int bus, int slot, int func,
+vm_unmap_pptdev_mmio(struct vmctx *ctx, int domain, int bus, int slot, int func,
     vm_paddr_t gpa, size_t len)
 {
 	struct vm_pptdev_mmio pptmmio;
 
 	bzero(&pptmmio, sizeof(pptmmio));
+	pptmmio.domain = domain;
 	pptmmio.bus = bus;
 	pptmmio.slot = slot;
 	pptmmio.func = func;
@@ -109,12 +113,13 @@ vm_unmap_pptdev_mmio(struct vmctx *ctx, int bus, int slot, int func,
 }
 
 int
-vm_setup_pptdev_msi(struct vmctx *ctx, int bus, int slot, int func,
+vm_setup_pptdev_msi(struct vmctx *ctx, int domain, int bus, int slot, int func,
     uint64_t addr, uint64_t msg, int numvec)
 {
 	struct vm_pptdev_msi pptmsi;
 
 	bzero(&pptmsi, sizeof(pptmsi));
+	pptmsi.domain = domain;
 	pptmsi.bus = bus;
 	pptmsi.slot = slot;
 	pptmsi.func = func;

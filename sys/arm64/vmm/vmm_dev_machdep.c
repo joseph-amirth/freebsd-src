@@ -162,23 +162,23 @@ vmmdev_machdep_ioctl(struct vm *vm, struct vcpu *vcpu, u_long cmd, caddr_t data,
 		struct vm_pptdev *pptdev;
 
 		pptdev = (struct vm_pptdev *)data;
-		error = vm_assign_pptdev(vm, pptdev->bus, pptdev->slot,
-		    pptdev->func);
+		error = vm_assign_pptdev(vm, pptdev->domain, pptdev->bus,
+		    pptdev->slot, pptdev->func);
 		break;
 	}
 	case VM_UNBIND_PPTDEV: {
 		struct vm_pptdev *pptdev;
 
 		pptdev = (struct vm_pptdev *)data;
-		error = vm_unassign_pptdev(vm, pptdev->bus, pptdev->slot,
-		    pptdev->func);
+		error = vm_unassign_pptdev(vm, pptdev->domain, pptdev->bus,
+		    pptdev->slot, pptdev->func);
 		break;
 	}
 	case VM_PPTDEV_MSI: {
 		struct vm_pptdev_msi *pptmsi;
 
 		pptmsi = (struct vm_pptdev_msi *)data;
-		error = ppt_setup_msi(vm, pptmsi->bus, pptmsi->slot,
+		error = ppt_setup_msi(vm, pptmsi->domain, pptmsi->bus, pptmsi->slot,
 		    pptmsi->func, pptmsi->addr, pptmsi->msg, pptmsi->numvec);
 		break;
 	}

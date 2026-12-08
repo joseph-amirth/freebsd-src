@@ -1128,13 +1128,13 @@ restart:
 }
 
 int
-vm_assign_pptdev(struct vm *vm, int bus, int slot, int func)
+vm_assign_pptdev(struct vm *vm, int domain, int bus, int slot, int func)
 {
-	return ppt_assign_device(vm, bus, slot, func);
+	return ppt_assign_device(vm, domain, bus, slot, func);
 }
 
 int
-vm_unassign_pptdev(struct vm *vm, int bus, int slot, int func)
+vm_unassign_pptdev(struct vm *vm, int domain, int bus, int slot, int func)
 {
-	return ppt_unassign_device(vm, bus, slot, func);
+	return ppt_unassign_device(vm, domain, bus, slot, func);
 }

@@ -203,14 +203,14 @@ int	vm_get_capability(struct vcpu *vcpu, enum vm_cap_type cap,
 			  int *retval);
 int	vm_set_capability(struct vcpu *vcpu, enum vm_cap_type cap,
 			  int val);
-int	vm_assign_pptdev(struct vmctx *ctx, int bus, int slot, int func);
-int	vm_unassign_pptdev(struct vmctx *ctx, int bus, int slot, int func);
+int	vm_assign_pptdev(struct vmctx *ctx, int domain, int bus, int slot, int func);
+int	vm_unassign_pptdev(struct vmctx *ctx, int domain, int bus, int slot, int func);
 int	vm_reset_pptdev(struct vmctx *ctx, int bus, int slot, int func);
-int	vm_map_pptdev_mmio(struct vmctx *ctx, int bus, int slot, int func,
+int	vm_map_pptdev_mmio(struct vmctx *ctx, int domain, int bus, int slot, int func,
 			   vm_paddr_t gpa, size_t len, vm_paddr_t hpa);
-int	vm_unmap_pptdev_mmio(struct vmctx *ctx, int bus, int slot, int func,
+int	vm_unmap_pptdev_mmio(struct vmctx *ctx, int domain, int bus, int slot, int func,
 			     vm_paddr_t gpa, size_t len);
-int	vm_setup_pptdev_msi(struct vmctx *ctx, int bus, int slot,
+int	vm_setup_pptdev_msi(struct vmctx *ctx, int domain, int bus, int slot,
 	    int func, uint64_t addr, uint64_t msg, int numvec);
 int	vm_setup_pptdev_msix(struct vmctx *ctx, int bus, int slot,
 	    int func, int idx, uint64_t addr, uint64_t msg,

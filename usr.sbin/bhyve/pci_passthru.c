@@ -707,7 +707,7 @@ cfginitbar(struct passthru_softc *sc)
 }
 
 static int
-cfginit(struct pci_devinst *pi, int bus, int slot, int func)
+cfginit(struct pci_devinst *pi, int domain, int bus, int slot, int func)
 {
 	int error;
 	struct passthru_softc *sc;
@@ -718,7 +718,7 @@ cfginit(struct pci_devinst *pi, int bus, int slot, int func)
 	sc = pi->pi_arg;
 
 	bzero(&sc->psc_sel, sizeof(struct pcisel));
-	sc->psc_sel.pc_domain = 1;
+	sc->psc_sel.pc_domain = domain;
 	sc->psc_sel.pc_bus = bus;
 	sc->psc_sel.pc_dev = slot;
 	sc->psc_sel.pc_func = func;
@@ -740,14 +740,14 @@ cfginit(struct pci_devinst *pi, int bus, int slot, int func)
 	pci_set_cfgdata8(pi, PCIR_INTPIN, intpin);
 
 	if (cfginitcaps(sc) != 0) {
-		warnx("failed to initialize PCI capabilities for %d/%d/%d",
-		    bus, slot, func);
+		warnx("failed to initialize PCI capabilities for %d/%d/%d/%d",
+		    domain, bus, slot, func);
 		goto done;
 	}
 
 	if (cfginitbar(sc) != 0) {
-		warnx("failed to initialize BARs for PCI %d/%d/%d",
-		    bus, slot, func);
+		warnx("failed to initialize BARs for PCI %d/%d/%d/%d",
+		    domain, bus, slot, func);
 		goto done;
 	}
 
@@ -755,8 +755,8 @@ cfginit(struct pci_devinst *pi, int bus, int slot, int func)
 		error = init_msix_table(sc);
 		if (error != 0) {
 			warnx(
-			    "failed to initialize MSI-X table for PCI %d/%d/%d: %d",
-			    bus, slot, func, error);
+			    "failed to initialize MSI-X table for PCI %d/%d/%d/%d: %d",
+			    domain, bus, slot, func, error);
 			goto done;
 		}
 	}
@@ -845,20 +845,23 @@ passthru_legacy_config(nvlist_t *nvl, const char *opts)
 	const char *cp;
 	char *tofree;
 	char value[16];
-	int bus, slot, func;
+	int domain, bus, slot, func;
 
 	if (opts == NULL)
 		return (0);
 
 	cp = strchr(opts, ',');
+	domain = 0;
 
 	if (strncmp(opts, "ppt", strlen("ppt")) == 0) {
 		tofree = strndup(opts, cp - opts);
 		set_config_value_node(nvl, "pptdev", tofree);
 		free(tofree);
-	} else if (sscanf(opts, "pci0:%d:%d:%d", &bus, &slot, &func) == 3 ||
+	} else if (sscanf(opts, "pci%d:%d:%d:%d", &domain, &bus, &slot, &func) == 4 ||
 	    sscanf(opts, "pci%d:%d:%d", &bus, &slot, &func) == 3 ||
 	    sscanf(opts, "%d/%d/%d", &bus, &slot, &func) == 3) {
+		snprintf(value, sizeof(value), "%d", domain);
+		set_config_value_node(nvl, "domain", value);
 		snprintf(value, sizeof(value), "%d", bus);
 		set_config_value_node(nvl, "bus", value);
 		snprintf(value, sizeof(value), "%d", slot);
@@ -928,7 +931,7 @@ passthru_init_rom(struct passthru_softc *const sc, const char *const romfile)
 }
 
 static bool
-passthru_lookup_pptdev(const char *name, int *bus, int *slot, int *func)
+passthru_lookup_pptdev(const char *name, int *domain, int *bus, int *slot, int *func)
 {
 	struct pci_conf_io pc;
 	struct pci_conf conf[1];
@@ -983,10 +986,7 @@ passthru_lookup_pptdev(const char *name, int *bus, int *slot, int *func)
 		return (false);
 	}
 
-	if (conf[0].pc_sel.pc_domain != 0) {
-		EPRINTLN("Passthru device %s on unsupported domain", name);
-		return (false);
-	}
+	*domain = conf[0].pc_sel.pc_domain;
 	*bus = conf[0].pc_sel.pc_bus;
 	*slot = conf[0].pc_sel.pc_dev;
 	*func = conf[0].pc_sel.pc_func;
@@ -996,7 +996,7 @@ passthru_lookup_pptdev(const char *name, int *bus, int *slot, int *func)
 static int
 passthru_init(struct pci_devinst *pi, nvlist_t *nvl)
 {
-	int bus, slot, func, error, memflags;
+	int domain, bus, slot, func, error, memflags;
 	struct passthru_softc *sc;
 	struct passthru_dev **devpp;
 	struct passthru_dev *devp, *dev = NULL;
@@ -1026,19 +1026,20 @@ passthru_init(struct pci_devinst *pi, nvlist_t *nvl)
 
 	value = get_config_value_node(nvl, "pptdev");
 	if (value != NULL) {
-		if (!passthru_lookup_pptdev(value, &bus, &slot, &func))
+		if (!passthru_lookup_pptdev(value, &domain, &bus, &slot, &func))
 			return (error);
 	} else {
+		GET_INT_CONFIG(domain, "domain");
 		GET_INT_CONFIG(bus, "bus");
 		GET_INT_CONFIG(slot, "slot");
 		GET_INT_CONFIG(func, "func");
 	}
 
-	if (vm_assign_pptdev(pi->pi_vmctx, bus, slot, func) != 0) {
+	if (vm_assign_pptdev(pi->pi_vmctx, domain, bus, slot, func) != 0) {
 		if (errno == ENOENT) {
 			EPRINTLN(
-		    "PCI device at %d/%d/%d is not using the ppt driver",
-			    bus, slot, func);
+		    "PCI device at %d/%d/%d/%d is not using the ppt driver",
+			    domain, bus, slot, func);
 		} else {
 			EPRINTLN("vm_assign_pptdev: %s", strerror(errno));
 		}
@@ -1057,7 +1058,7 @@ passthru_init(struct pci_devinst *pi, nvlist_t *nvl)
 		TAILQ_INIT(&sc->psc_bar_handler[i]);
 
 	/* initialize config space */
-	if ((error = cfginit(pi, bus, slot, func)) != 0)
+	if ((error = cfginit(pi, domain, bus, slot, func)) != 0)
 		goto done;
 
 	/* initialize ROM */
@@ -1097,7 +1098,7 @@ done:
 		if (sc != NULL)
 			pthread_mutex_destroy(&sc->psc_io_mtx);
 		free(sc);
-		vm_unassign_pptdev(pi->pi_vmctx, bus, slot, func);
+		vm_unassign_pptdev(pi->pi_vmctx, domain, bus, slot, func);
 	}
 	return (error);
 }
@@ -1397,7 +1398,8 @@ passthru_cfgwrite_default(struct passthru_softc *sc, struct pci_devinst *pi,
 	if (msicap_access(sc, coff)) {
 		pci_emul_capwrite(pi, coff, bytes, val, sc->psc_msi.capoff,
 		    PCIY_MSI);
-		error = vm_setup_pptdev_msi(pi->pi_vmctx, sc->psc_sel.pc_bus,
+		error = vm_setup_pptdev_msi(pi->pi_vmctx,
+			sc->psc_sel.pc_domain, sc->psc_sel.pc_bus,
 			sc->psc_sel.pc_dev, sc->psc_sel.pc_func,
 			pi->pi_msi.addr, pi->pi_msi.msg_data,
 			pi->pi_msi.maxmsgnum);
@@ -1711,7 +1713,8 @@ passthru_mmio_map(struct pci_devinst *pi, int baridx, int enabled,
 
 	sc = pi->pi_arg;
 	if (!enabled) {
-		if (vm_unmap_pptdev_mmio(pi->pi_vmctx, sc->psc_sel.pc_bus,
+		if (vm_unmap_pptdev_mmio(pi->pi_vmctx,
+		    sc->psc_sel.pc_domain, sc->psc_sel.pc_bus,
 		    sc->psc_sel.pc_dev, sc->psc_sel.pc_func, address + off,
 		    size) != 0) {
 			EPRINTLN("pci_passthru: unmap_pptdev_mmio failed: %s",
@@ -1719,7 +1722,8 @@ passthru_mmio_map(struct pci_devinst *pi, int baridx, int enabled,
 			return (-1);
 		}
 	} else {
-		if (vm_map_pptdev_mmio(pi->pi_vmctx, sc->psc_sel.pc_bus,
+		if (vm_map_pptdev_mmio(pi->pi_vmctx,
+		    sc->psc_sel.pc_domain, sc->psc_sel.pc_bus,
 		    sc->psc_sel.pc_dev, sc->psc_sel.pc_func, address + off,
 		    size, sc->psc_bar[baridx].addr + off) != 0) {
 			EPRINTLN("pci_passthru: map_pptdev_mmio failed: %s",

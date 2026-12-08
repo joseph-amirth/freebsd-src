@@ -272,7 +272,7 @@ ppt_setup_msi(struct vm *vm, int domain, int bus, int slot, int func,
 		goto out;
 
 	if (numvec != 0) {
-		error = EINVAL;
+		error = ENOSYS;
 	}
 
 out:

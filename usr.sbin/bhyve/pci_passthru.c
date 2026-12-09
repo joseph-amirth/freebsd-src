@@ -1327,12 +1327,22 @@ passthru_cfgread_default(struct passthru_softc *sc,
 	 * device's config space.
 	 */
 	if (coff == PCIR_COMMAND) {
+#ifdef __aarch64__
+		uint16_t cmd;
 		uint32_t st;
+#else
+		uint32_t st;
+#endif
 
 		if (bytes <= 2)
 			return (-1);
 		st = passthru_read_config(&sc->psc_sel, PCIR_STATUS, 2);
+#ifdef __aarch64__
+		cmd = pci_get_cfgdata16(pi, PCIR_COMMAND);
+		*rv = (st << 16) | (cmd & ~PCIM_CMD_BUSMASTEREN);
+#else
 		*rv = (st << 16) | pci_get_cfgdata16(pi, PCIR_COMMAND);
+#endif
 		return (0);
 	}
 

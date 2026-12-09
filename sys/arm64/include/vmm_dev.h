@@ -166,7 +166,10 @@ struct vm_cpu_topology {
 	uint16_t	maxcpus;
 };
 
-/* TODO(jamirtha): Give this some actual thought */
+/*
+ * XXX All the changes in this file are copied from sys/amd64/include/vmm_dev.h
+ * (except for the domain fields which were added)
+ */
 struct vm_pptdev {
 	int		domain;
 	int		bus;

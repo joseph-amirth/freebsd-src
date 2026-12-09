@@ -48,30 +48,16 @@ ppt_probe(device_t dev)
 	if ((dinfo->cfg.hdrtype & PCIM_HDRTYPE) != PCIM_HDRTYPE_NORMAL)
 		return (ENXIO);
 
-	bus = pci_get_bus(dev);
-	slot = pci_get_slot(dev);
-	func = pci_get_function(dev);
-
-	/* Hardcode for testing on QEMU */
-	if (bus == 0 && slot == 2 && func == 0) {
-		return 0;
-	}
-
-	/* Hardcode for testing on rock 5T */
-	if (bus == 26 && slot == 0 && func == 0) {
-		return 0;
-	}
-	if (bus == 26 && slot == 0 && func == 1) {
-		return 0;
-	}
-	if (bus == 26 && slot == 0 && func == 2) {
-		return 0;
-	}
-	if (bus == 26 && slot == 0 && func == 3) {
-		return 0;
-	}
-
-	return ENXIO;
+	/*
+	 * This will claim any device which is probed by this driver. In
+	 * particular, this will claim ALL pci devices if this driver is present
+	 * at boot-time, so do NOT load vmm.ko at boot-time.
+	 *
+	 * x86 land uses a bunch of environment variables (pptdevs, pptdevs2,
+	 * pptdevs3) as an allowlist, while perhaps a sysctl is the ideal
+	 * solution going forward.
+	 */
+	return 0;
 }
 
 static int

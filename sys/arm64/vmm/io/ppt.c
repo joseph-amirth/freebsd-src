@@ -70,18 +70,15 @@ static TAILQ_HEAD(, pptdev) pptdev_list = TAILQ_HEAD_INITIALIZER(pptdev_list);
 static int
 ppt_probe(device_t dev)
 {
-#ifdef TODO /* Silence unused warnings/errors */
-	int bus, slot, func;
-#endif
+	int domain, bus, slot, func;
 	struct pci_devinfo *dinfo;
 
 	dinfo = (struct pci_devinfo *)device_get_ivars(dev);
 
-#ifdef TODO /* Silence unused warnings/errors */
+	domain = pci_get_domain(dev);
 	bus = pci_get_bus(dev);
 	slot = pci_get_slot(dev);
 	func = pci_get_function(dev);
-#endif
 
 	/*
 	 * To qualify as a pci passthrough device a device must:
@@ -90,8 +87,7 @@ ppt_probe(device_t dev)
 	 */
 	if ((dinfo->cfg.hdrtype & PCIM_HDRTYPE) != PCIM_HDRTYPE_NORMAL)
 		return (ENXIO);
-#ifdef TODO /* Add some allowlist for pptdevs */
-	else if (vmm_is_pptdev(bus, slot, func))
+	else if (vmm_is_pptdev(domain, bus, slot, func))
 		return (0);
 	else
 		/*
@@ -101,18 +97,6 @@ ppt_probe(device_t dev)
 		 * driver will not be matched by this.
 		 */
 		return (BUS_PROBE_NOWILDCARD);
-#else
-	/*
-	 * XXX This will claim any device which is probed by this driver. In
-	 * particular, this will claim ALL pci devices if this driver is present
-	 * at boot-time, so do NOT load vmm.ko at boot-time.
-	 *
-	 * x86 land uses a bunch of environment variables (pptdevs, pptdevs2,
-	 * pptdevs3) as an allowlist, while perhaps a sysctl is the ideal
-	 * solution going forward.
-	 */
-	return 0;
-#endif
 }
 
 static int

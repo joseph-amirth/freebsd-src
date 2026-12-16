@@ -197,6 +197,14 @@ void vm_exit_astpending(struct vcpu *vcpu, uint64_t pc);
 int vm_unassign_pptdev(struct vm *vm, int domain, int bus, int slot, int func);
 int vm_assign_pptdev(struct vm *vm, int domain, int bus, int slot, int func);
 
+/*
+ * Return true if device indicated by domain/bus/slot/func is supposed to be a
+ * pci passthrough device.
+ *
+ * Return false otherwise.
+ */
+bool vmm_is_pptdev(int domain, int bus, int slot, int func);
+
 struct vm_copyinfo {
 	uint64_t	gpa;
 	size_t		len;

@@ -1,6 +1,6 @@
 PACKAGE=lib${LIB}
 LIB=	vmmapi
-SHLIB_MAJOR=	7
+SHLIB_MAJOR=	8
 SRCS=	vmmapi.c
 INCS=	vmmapi.h
 

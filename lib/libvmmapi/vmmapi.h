@@ -40,9 +40,10 @@
  * API version for out-of-tree consumers like grub-bhyve for making compile
  * time decisions.
  */
-#define	VMMAPI_VERSION	0300	/* 2 digit major followed by 2 digit minor */
+#define	VMMAPI_VERSION	0400	/* 2 digit major followed by 2 digit minor */
 
 struct iovec;
+struct pcisel;
 struct vcpu;
 struct vmctx;
 struct vm_snapshot_meta;
@@ -203,19 +204,20 @@ int	vm_get_capability(struct vcpu *vcpu, enum vm_cap_type cap,
 			  int *retval);
 int	vm_set_capability(struct vcpu *vcpu, enum vm_cap_type cap,
 			  int val);
-int	vm_assign_pptdev(struct vmctx *ctx, int bus, int slot, int func);
-int	vm_unassign_pptdev(struct vmctx *ctx, int bus, int slot, int func);
-int	vm_reset_pptdev(struct vmctx *ctx, int bus, int slot, int func);
-int	vm_map_pptdev_mmio(struct vmctx *ctx, int bus, int slot, int func,
+int	vm_assign_pptdev(struct vmctx *ctx,
+			 int domain, int bus, int slot, int func);
+int	vm_unassign_pptdev(struct vmctx *ctx,
+			   int domain, int bus, int slot, int func);
+int	vm_reset_pptdev(struct vmctx *ctx, struct pcisel *pcisel);
+int	vm_map_pptdev_mmio(struct vmctx *ctx, struct pcisel *pcisel,
 			   vm_paddr_t gpa, size_t len, vm_paddr_t hpa);
-int	vm_unmap_pptdev_mmio(struct vmctx *ctx, int bus, int slot, int func,
+int	vm_unmap_pptdev_mmio(struct vmctx *ctx, struct pcisel *pcisel,
 			     vm_paddr_t gpa, size_t len);
-int	vm_setup_pptdev_msi(struct vmctx *ctx, int bus, int slot,
-	    int func, uint64_t addr, uint64_t msg, int numvec);
-int	vm_setup_pptdev_msix(struct vmctx *ctx, int bus, int slot,
-	    int func, int idx, uint64_t addr, uint64_t msg,
-	    uint32_t vector_control);
-int	vm_disable_pptdev_msix(struct vmctx *ctx, int bus, int slot, int func);
+int	vm_setup_pptdev_msi(struct vmctx *ctx, struct pcisel *pcisel,
+	    uint64_t addr, uint64_t msg, int numvec);
+int	vm_setup_pptdev_msix(struct vmctx *ctx, struct pcisel *pcisel,
+	    int idx, uint64_t addr, uint64_t msg, uint32_t vector_control);
+int	vm_disable_pptdev_msix(struct vmctx *ctx, struct pcisel *pcisel);
 
 int	vm_get_intinfo(struct vcpu *vcpu, uint64_t *i1, uint64_t *i2);
 int	vm_set_intinfo(struct vcpu *vcpu, uint64_t exit_intinfo);

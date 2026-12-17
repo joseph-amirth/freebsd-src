@@ -28,17 +28,23 @@
 
 #include <sys/types.h>
 #include <sys/ioctl.h>
+#include <sys/pciio.h>
 
 #include <machine/vmm.h>
 
+#include <assert.h>
 #include <string.h>
 
 #include "vmmapi.h"
 #include "internal.h"
 
 int
-vm_assign_pptdev(struct vmctx *ctx, int bus, int slot, int func)
+vm_assign_pptdev(struct vmctx *ctx, int domain, int bus, int slot, int func)
 {
+	if (domain != 0) {
+		return ENOSYS;
+	}
+
 	struct vm_pptdev pptdev;
 
 	bzero(&pptdev, sizeof(pptdev));
@@ -50,8 +56,10 @@ vm_assign_pptdev(struct vmctx *ctx, int bus, int slot, int func)
 }
 
 int
-vm_unassign_pptdev(struct vmctx *ctx, int bus, int slot, int func)
+vm_unassign_pptdev(struct vmctx *ctx, int domain, int bus, int slot, int func)
 {
+	assert(domain == 0);
+
 	struct vm_pptdev pptdev;
 
 	bzero(&pptdev, sizeof(pptdev));
@@ -63,28 +71,32 @@ vm_unassign_pptdev(struct vmctx *ctx, int bus, int slot, int func)
 }
 
 int
-vm_reset_pptdev(struct vmctx *ctx, int bus, int slot, int func)
+vm_reset_pptdev(struct vmctx *ctx, struct pcisel *pcisel)
 {
+	assert(pcisel->pc_domain == 0);
+
 	struct vm_pptdev pptdev;
 
 	bzero(&pptdev, sizeof(pptdev));
-	pptdev.bus = bus;
-	pptdev.slot = slot;
-	pptdev.func = func;
+	pptdev.bus = pcisel->pc_bus;
+	pptdev.slot = pcisel->pc_dev;
+	pptdev.func = pcisel->pc_func;
 
 	return (ioctl(ctx->fd, VM_RESET_PPTDEV, &pptdev));
 }
 
 int
-vm_map_pptdev_mmio(struct vmctx *ctx, int bus, int slot, int func,
+vm_map_pptdev_mmio(struct vmctx *ctx, struct pcisel *pcisel,
     vm_paddr_t gpa, size_t len, vm_paddr_t hpa)
 {
+	assert(pcisel->pc_domain == 0);
+
 	struct vm_pptdev_mmio pptmmio;
 
 	bzero(&pptmmio, sizeof(pptmmio));
-	pptmmio.bus = bus;
-	pptmmio.slot = slot;
-	pptmmio.func = func;
+	pptmmio.bus = pcisel->pc_bus;
+	pptmmio.slot = pcisel->pc_dev;
+	pptmmio.func = pcisel->pc_func;
 	pptmmio.gpa = gpa;
 	pptmmio.len = len;
 	pptmmio.hpa = hpa;
@@ -93,15 +105,17 @@ vm_map_pptdev_mmio(struct vmctx *ctx, int bus, int slot, int func,
 }
 
 int
-vm_unmap_pptdev_mmio(struct vmctx *ctx, int bus, int slot, int func,
+vm_unmap_pptdev_mmio(struct vmctx *ctx, struct pcisel *pcisel,
     vm_paddr_t gpa, size_t len)
 {
+	assert(pcisel->pc_domain == 0);
+
 	struct vm_pptdev_mmio pptmmio;
 
 	bzero(&pptmmio, sizeof(pptmmio));
-	pptmmio.bus = bus;
-	pptmmio.slot = slot;
-	pptmmio.func = func;
+	pptmmio.bus = pcisel->pc_bus;
+	pptmmio.slot = pcisel->pc_dev;
+	pptmmio.func = pcisel->pc_func;
 	pptmmio.gpa = gpa;
 	pptmmio.len = len;
 
@@ -109,15 +123,17 @@ vm_unmap_pptdev_mmio(struct vmctx *ctx, int bus, int slot, int func,
 }
 
 int
-vm_setup_pptdev_msi(struct vmctx *ctx, int bus, int slot, int func,
+vm_setup_pptdev_msi(struct vmctx *ctx, struct pcisel *pcisel,
     uint64_t addr, uint64_t msg, int numvec)
 {
+	assert(pcisel->pc_domain == 0);
+
 	struct vm_pptdev_msi pptmsi;
 
 	bzero(&pptmsi, sizeof(pptmsi));
-	pptmsi.bus = bus;
-	pptmsi.slot = slot;
-	pptmsi.func = func;
+	pptmsi.bus = pcisel->pc_bus;
+	pptmsi.slot = pcisel->pc_dev;
+	pptmsi.func = pcisel->pc_func;
 	pptmsi.msg = msg;
 	pptmsi.addr = addr;
 	pptmsi.numvec = numvec;
@@ -126,15 +142,17 @@ vm_setup_pptdev_msi(struct vmctx *ctx, int bus, int slot, int func,
 }
 
 int
-vm_setup_pptdev_msix(struct vmctx *ctx, int bus, int slot, int func,
+vm_setup_pptdev_msix(struct vmctx *ctx, struct pcisel *pcisel,
     int idx, uint64_t addr, uint64_t msg, uint32_t vector_control)
 {
+	assert(pcisel->pc_domain == 0);
+
 	struct vm_pptdev_msix pptmsix;
 
 	bzero(&pptmsix, sizeof(pptmsix));
-	pptmsix.bus = bus;
-	pptmsix.slot = slot;
-	pptmsix.func = func;
+	pptmsix.bus = pcisel->pc_bus;
+	pptmsix.slot = pcisel->pc_dev;
+	pptmsix.func = pcisel->pc_func;
 	pptmsix.idx = idx;
 	pptmsix.msg = msg;
 	pptmsix.addr = addr;
@@ -144,14 +162,16 @@ vm_setup_pptdev_msix(struct vmctx *ctx, int bus, int slot, int func,
 }
 
 int
-vm_disable_pptdev_msix(struct vmctx *ctx, int bus, int slot, int func)
+vm_disable_pptdev_msix(struct vmctx *ctx, struct pcisel *pcisel)
 {
+	assert(pcisel->pc_domain == 0);
+
 	struct vm_pptdev ppt;
 
 	bzero(&ppt, sizeof(ppt));
-	ppt.bus = bus;
-	ppt.slot = slot;
-	ppt.func = func;
+	ppt.bus = pcisel->pc_bus;
+	ppt.slot = pcisel->pc_dev;
+	ppt.func = pcisel->pc_func;
 
 	return (ioctl(ctx->fd, VM_PPTDEV_DISABLE_MSIX, &ppt));
 }

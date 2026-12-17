@@ -127,7 +127,7 @@ static uint64_t set_cs_val, set_ds_val, set_es_val, set_fs_val, set_gs_val;
 static uint64_t set_ss_val, set_tr_val, set_ldtr_val;
 static int set_x2apic_state, get_x2apic_state;
 static enum x2apic_state x2apic_state;
-static int unassign_pptdev, bus, slot, func;
+static int unassign_pptdev, domain, bus, slot, func;
 
 static uint64_t desc_base;
 static uint32_t desc_limit, desc_access;
@@ -1458,8 +1458,13 @@ bhyvectl_handle_opt(const struct option *opts, int opt)
 		break;
 	case UNASSIGN_PPTDEV:
 		unassign_pptdev = 1;
-		if (sscanf(optarg, "%d/%d/%d", &bus, &slot, &func) != 3)
-			usage(opts);
+		if (sscanf(optarg, "%d/%d/%d/%d", &domain, &bus, &slot, &func) == 4)
+			break;
+		if (sscanf(optarg, "%d/%d/%d", &bus, &slot, &func) == 3) {
+			domain = 0;
+			break;
+		}
+		usage(opts);
 		break;
 	case ASSERT_LAPIC_LVT:
 		assert_lapic_lvt = atoi(optarg);
@@ -1526,7 +1531,8 @@ bhyvectl_opt_desc(int opt)
 	case SET_X2APIC_STATE:
 		return ("state");
 	case UNASSIGN_PPTDEV:
-		return ("bus/slot.func");
+		/* TODO(jamirtha): Figure out what this should be */
+		return ("bus/slot/func or domain/bus/slot/func");
 	case GET_GPA_PMAP:
 		return ("gpa");
 	case ASSERT_LAPIC_LVT:
@@ -1679,7 +1685,7 @@ bhyvectl_md_main(struct vmctx *ctx, struct vcpu *vcpu, int vcpuid, bool get_all)
 		error = vm_set_x2apic_state(vcpu, x2apic_state);
 
 	if (!error && unassign_pptdev)
-		error = vm_unassign_pptdev(ctx, bus, slot, func);
+		error = vm_unassign_pptdev(ctx, domain, bus, slot, func);
 
 	if (!error && inject_nmi)
 		error = vm_inject_nmi(vcpu);

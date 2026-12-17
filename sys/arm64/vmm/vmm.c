@@ -71,6 +71,7 @@
 #include "arm64.h"
 #include "mmu.h"
 
+#include "io/ppt.h"
 #include "io/vgic.h"
 #include "io/vtimer.h"
 
@@ -362,6 +363,7 @@ vm_cleanup(struct vm *vm, bool destroy)
 	} else
 		vm_assert_memseg_xlocked(vm);
 
+	ppt_unassign_all(vm);
 
 	vgic_detach_from_vm(vm->cookie);
 
@@ -1123,4 +1125,69 @@ restart:
 		goto restart;
 
 	return (error);
+}
+
+int
+vm_assign_pptdev(struct vm *vm, int domain, int bus, int slot, int func)
+{
+	return ppt_assign_device(vm, domain, bus, slot, func);
+}
+
+int
+vm_unassign_pptdev(struct vm *vm, int domain, int bus, int slot, int func)
+{
+	return ppt_unassign_device(vm, domain, bus, slot, func);
+}
+
+/*
+ * XXX: Copied from sys/amd64/vmm/vmm.c, modified to support non-zero domains
+ *
+ * Both b/s/f and d/b/s/f are supported.
+ */
+bool
+vmm_is_pptdev(int domain, int bus, int slot, int func)
+{
+	int b, d, f, i, n, s;
+	char *val, *cp, *cp2;
+	bool found;
+
+	/*
+	 * XXX
+	 * The length of an environment variable is limited to 128 bytes which
+	 * puts an upper limit on the number of passthru devices that may be
+	 * specified using a single environment variable.
+	 *
+	 * Work around this by scanning multiple environment variable
+	 * names instead of a single one - yuck!
+	 */
+	const char *names[] = { "pptdevs", "pptdevs2", "pptdevs3", NULL };
+
+	/* set pptdevs="1/2/3 4/5/6/7 8/9/10 11/12/13" */
+	found = false;
+	for (i = 0; names[i] != NULL && !found; i++) {
+		cp = val = kern_getenv(names[i]);
+		while (cp != NULL && *cp != '\0') {
+			if ((cp2 = strchr(cp, ' ')) != NULL)
+				*cp2 = '\0';
+
+			n = sscanf(cp, "%d/%d/%d", &b, &s, &f);
+			if (n == 3 && domain == 0 && bus == b && slot == s && func == f) {
+				found = true;
+				break;
+			}
+
+			n = sscanf(cp, "%d/%d/%d/%d", &d, &b, &s, &f);
+			if (n == 4 && domain == d && bus == b && slot == s && func == f) {
+				found = true;
+				break;
+			}
+
+			if (cp2 != NULL)
+				*cp2++ = ' ';
+
+			cp = cp2;
+		}
+		freeenv(val);
+	}
+	return (found);
 }
